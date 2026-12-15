@@ -193,15 +193,14 @@
   </div>
 
   <script>
-    // *** นำ URL ของ Web App จาก Apps Script มาวางแทนที่ตรงนี้ ***
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwe-h24CMCM1c92oIrlh_mOaMr6NJFQ8iaMhAJ_Rr958QAe4qJjoEjj-5ERufIIQr6g/exec";
 
     let currentUser = localStorage.getItem("oh016_user") || "";
     let countCycle = "daily";
     let countCat = "ทั้งหมด";
     let catalogCache = { daily: null, weekly: null };
-    let countInputs = {}; // { id: { full: '', frac: '' } }
-    let storeItems = [];  // รายการทั้งหมดจากแท็บ สโตร์
+    let countInputs = {};
+    let storeItems = [];
 
     const defaultStaff = ["บิ๊ก", "น้ำทิพย์", "เมย์", "ต้น", "ฝน", "นิว"];
 
@@ -247,17 +246,8 @@
       document.getElementById("topUserBadge").style.display = (page === "who") ? "none" : "block";
     }
 
-    function checkUrl() {
-      if (SCRIPT_URL.includes("ใส่_URL")) {
-        alert("https://script.google.com/macros/s/AKfycbwe-h24CMCM1c92oIrlh_mOaMr6NJFQ8iaMhAJ_Rr958QAe4qJjoEjj-5ERufIIQr6g/exec");
-        return false;
-      }
-      return true;
-    }
-
     /* ================= 1. นับของ (DAILY / WEEKLY) ================= */
     async function openCountView(cycle) {
-      if (!checkUrl()) return;
       navigate("count");
       await switchCountCycle(cycle);
     }
@@ -272,8 +262,15 @@
       const listEl = document.getElementById("countItemList");
       if (!catalogCache[cycle]) {
         listEl.innerHTML = "<div class='loading'>กำลังโหลดรายการสินค้า...</div>";
-        const res = await fetch(`${SCRIPT_URL}?mode=${cycle}`);
-        catalogCache[cycle] = await res.json();
+        try {
+          const res = await fetch(`${SCRIPT_URL}?mode=${cycle}`);
+          const data = await res.json();
+          if (data && data.status === "error") throw new Error(data.message);
+          catalogCache[cycle] = data;
+        } catch (err) {
+          listEl.innerHTML = `<div class='loading'>โหลดข้อมูลไม่สำเร็จ: ${err.message}</div>`;
+          return;
+        }
       }
       renderCountCategories();
       renderCountList();
@@ -317,8 +314,7 @@
           <div class="item-card">
             <div class="item-name">${item.name}</div>
             <div class="item-meta">
-              ${item.category} • หน่วย: ${item.unit}
-              ${item.tare > 0 ? `<span class="badge-tare">ตัดกระปุก ${item.tare}g</span>` : ""}
+              ${item.category} • หน่วย: ${item.unit}${item.tare > 0 ? `<span class="badge-tare">ตัดกระปุก ${item.tare}g</span>` : ""}
             </div>
             <div class="inputs-row ${single}">
               ${showFull ? `
@@ -339,73 +335,13 @@
     }
 
     function onCountInput(id, field, val) {
-      const key = `${countCycle}_${id}`;
-      if (!countInputs[key]) countInputs[key] = { full: "", frac: "" };
-      countInputs[key][field] = val;
-      const item = (catalogCache[countCycle] || []).find(i => i.id === id);
-      if (item && item.count_type === "frac2" && field === "frac") renderCountList();
-    }
-
-    async function submitCount() {
-      const catalog = catalogCache[countCycle] || [];
-      if (!catalog.length) return;
-
-      const btn = document.getElementById("btnSaveCount");
-      btn.disabled = true;
-      btn.innerText = "กำลังส่งข้อมูล...";
-
-      // สร้างโครงสร้าง payload ตามที่ saveCount_() ใน Code.gs V8.2 กำหนด
-      const items = catalog.map(item => {
-        const st = countInputs[`${countCycle}_${item.id}`] || { full: "", frac: "" };
-        const full = st.full !== "" ? Number(st.full) : 0;
-        const rawFrac = st.frac !== "" ? Number(st.frac) : 0;
-        const isFrac2 = item.count_type === "frac2";
-        const netFrac = isFrac2 ? (rawFrac > 0 ? Math.max(0, rawFrac - item.tare) : 0) : 0;
-
-        return {
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          today: {
-            full: full,
-            frac_normal: isFrac2 ? 0 : rawFrac,
-            frac_tare_net: netFrac
-          }
-        };
-      });
-
-      const submissionId = "oj016-" + Date.now() + "-" + Math.random().toString(36).substring(2, 10);
-
-      try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ mode: countCycle, items: items, submissionId: submissionId })
-        });
-        const result = await res.json();
-        if (result.status === "success") {
-          alert(`ส่งยอดนับ ${countCycle.toUpperCase()} เรียบร้อย (${result.count} รายการ)`);
-          navigate("home");
-        } else {
-          alert("เกิดข้อผิดพลาด: " + result.message);
-        }
+      const key = `${countCycle}_${id}`; if (!countInputs[key]) countInputs[key] = { full: "", frac: "" }; countInputs[key][field] = val; const item = (catalogCache[countCycle] \vert{}\vert{} []).find(i => i.id === id); if (item && item.count_type === "frac2" && field === "frac") renderCountList(); }  async function submitCount() { const catalog = catalogCache[countCycle] \vert{}\vert{} []; if (!catalog.length) return;  const btn = document.getElementById("btnSaveCount"); btn.disabled = true; btn.innerText = "กำลังส่งข้อมูล...";  const items = catalog.map(item => { const st = countInputs[`${countCycle}_${item.id}`] \vert{}\vert{} { full: "", frac: "" }; const full = st.full !== "" ? Number(st.full) : 0; const rawFrac = st.frac !== "" ? Number(st.frac) : 0; const isFrac2 = item.count_type === "frac2"; const netFrac = isFrac2 ? (rawFrac > 0 ? Math.max(0, rawFrac - item.tare) : 0) : 0;  return { id: item.id, name: item.name, category: item.category, today: { full: full, frac_normal: isFrac2 ? 0 : rawFrac, frac_tare_net: netFrac } }; });  const submissionId = "oj016-" + Date.now() + "-" + Math.random().toString(36).substring(2, 10);  try { const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ mode: countCycle, items: items, submissionId: submissionId }) }); const result = await res.json(); if (result.status === "success") { alert(`ส่งยอดนับ ${countCycle.toUpperCase()} เรียบร้อย (${result.count} รายการ)`); navigate("home"); } else { alert("เกิดข้อผิดพลาด: " + result.message); } } catch (e) { alert("ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"); } finally { btn.disabled = false; btn.innerText = "ส่งยอดนับเข้า Google Sheets"; } }  /* ================= 2. สโตร์ (STORE) ================= */ async function openStoreView() { navigate("store"); const listEl = document.getElementById("storeItemList"); listEl.innerHTML = "<div class='loading'>กำลังโหลดข้อมูลสโตร์...</div>"; try { const res = await fetch(`${SCRIPT_URL}?mode=store`);
+        const data = await res.json();
+        storeItems = data.items || [];
+        renderStoreList();
       } catch (e) {
-        alert("ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "ส่งยอดนับเข้า Google Sheets";
+        listEl.innerHTML = "<div class='loading'>โหลดข้อมูลสโตร์ไม่สำเร็จ</div>";
       }
-    }
-
-    /* ================= 2. สโตร์ (STORE) ================= */
-    async function openStoreView() {
-      if (!checkUrl()) return;
-      navigate("store");
-      const listEl = document.getElementById("storeItemList");
-      listEl.innerHTML = "<div class='loading'>กำลังโหลดข้อมูลสโตร์...</div>";
-      const res = await fetch(`${SCRIPT_URL}?mode=store`);
-      const data = await res.json();
-      storeItems = data.items || [];
-      renderStoreList();
     }
 
     function renderStoreList() {
@@ -419,113 +355,4 @@
           <div class="item-name">${item.name}</div>
           <div class="item-meta">รหัส: ${item.id} • อัปเดตล่าสุดโดย: <strong>${item.updatedBy || '-'}</strong></div>
           <div class="inputs-row single">
-            <div class="input-box">
-              <label>ยอดคงเหลือในสโตร์ (${item.unit})</label>
-              <input type="number" step="any" value="${item.stock}" oninput="onStoreChange('${item.id}', this.value)">
-            </div>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function onStoreChange(id, val) {
-      const target = storeItems.find(i => i.id === id);
-      if (target) {
-        target.stock = Number(val) || 0;
-        target.updatedBy = currentUser;
-        target.updatedAt = new Date().toISOString();
-      }
-    }
-
-    async function submitStore() {
-      const btn = document.getElementById("btnSaveStore");
-      btn.disabled = true;
-      btn.innerText = "กำลังบันทึกยอดสโตร์...";
-
-      try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ mode: "storeSave", operator: currentUser, items: storeItems })
-        });
-        const result = await res.json();
-        if (result.status === "success") {
-          alert("บันทึกยอดสโตร์เรียบร้อย!");
-          navigate("home");
-        } else {
-          alert("เกิดข้อผิดพลาด: " + result.message);
-        }
-      } catch (e) {
-        alert("บันทึกไม่สำเร็จ กรุณาลองใหม่");
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "บันทึกยอดสโตร์ลง Google Sheets";
-      }
-    }
-
-    /* ================= 3. รับของ (INVENTORY TODAY) ================= */
-    async function openIncomingView() {
-      if (!checkUrl()) return;
-      navigate("incoming");
-      const listEl = document.getElementById("incomingList");
-      listEl.innerHTML = "<div class='loading'>กำลังดึงใบเบิกของเข้าจากคลังกลาง...</div>";
-
-      try {
-        const res = await fetch(`${SCRIPT_URL}?mode=inventoryToday`);
-        const data = await res.json();
-        const docs = data.documents || [];
-        if (!docs.length) {
-          listEl.innerHTML = "<div class='loading'>ไม่มีรายการของเข้าสำหรับวันนี้</div>";
-          return;
-        }
-        listEl.innerHTML = docs.map(doc => `
-          <div class="item-card">
-            <div class="item-name">เลขที่เอกสาร: ${doc.document_no} (${doc.warehouse_name})</div>
-            <div class="item-meta">วันที่ส่ง: ${doc.delivery_date} ${doc.delivery_time}</div>
-            ${doc.items.map(x => `
-              <div style="display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid #f0f0f0; font-size:13px;">
-                <span>${x.rm_master_name}</span>
-                <strong>${x.request_qty} ${x.unit}</strong>
-              </div>
-            `).join("")}
-          </div>
-        `).join("");
-      } catch (e) {
-        listEl.innerHTML = "<div class='loading'>ไม่สามารถเชื่อมต่อระบบคลังกลางได้</div>";
-      }
-    }
-
-    /* ================= 4. ตารางวันนี้ (SCHEDULE) ================= */
-    async function openScheduleView() {
-      if (!checkUrl()) return;
-      navigate("schedule");
-      const listEl = document.getElementById("scheduleList");
-      listEl.innerHTML = "<div class='loading'>กำลังโหลดตารางเข้างาน...</div>";
-
-      // คำนวณรอบวันที่ 21 ของเดือนปัจจุบันหรือเดือนก่อน
-      const now = new Date();
-      let y = now.getFullYear(), m = now.getMonth() + 1;
-      if (now.getDate() < 21) { m -= 1; if (m === 0) { m = 12; y -= 1; } }
-      const cycle = `${y}-${String(m).padStart(2, "0")}-21`;
-      const todayStr = now.toISOString().slice(0, 10);
-
-      try {
-        const res = await fetch(`${SCRIPT_URL}?mode=scheduleSheetPreview&cycle=${cycle}`);
-        const data = await res.json();
-        if (data.status !== "success") throw new Error(data.message);
-
-        const dayIdx = data.dates.indexOf(todayStr);
-        listEl.innerHTML = data.employees.map(emp => `
-          <div class="item-card" style="display:flex; justify-content:space-between; align-items:center;">
-            <div><strong>รหัสพนักงาน: ${emp.code}</strong></div>
-            <div style="color:#2d4c3e; font-weight:600;">กะวันนี้: ${dayIdx >= 0 ? (emp.shifts[dayIdx] || "หยุด") : "-"}</div>
-          </div>
-        `).join("");
-      } catch (e) {
-        listEl.innerHTML = "<div class='loading'>ไม่พบข้อมูลตารางงานในรอบปัจจุบัน</div>";
-      }
-    }
-
-    init();
-  </script>
-</body>
-</html>
+            <div class="input-box
